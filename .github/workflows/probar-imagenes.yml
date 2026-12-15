@@ -10,8 +10,8 @@ jobs:
           q="w=400&h=400&fit=inside&we&output=webp&q=78"
           while read u; do
             e=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$u")
-            o=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "$u")
-            w=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "https://wsrv.nl/?url=$e&$q")
-            w2=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "https://wsrv.nl/?url=$e&$q")
+            o=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "$u" || true)
+            w=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "https://wsrv.nl/?url=$e&$q" || true)
+            w2=$(curl -s -o /dev/null -w "%{size_download} %{time_total} %{http_code}" -m 30 "https://wsrv.nl/?url=$e&$q" || true)
             echo "R|$u|$o|$w|$w2"
           done < tools/img_test_urls.txt
