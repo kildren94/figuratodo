@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://wsrv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FiguraTodo — compara precios de figuras de anime en Chile</title>
 <meta name="description" content="Compara precios de figuras de anime en tiendas chilenas: Nendoroid, figma, Pop Up Parade, Banpresto, Ichiban Kuji y más.">
@@ -478,12 +479,17 @@ function thumb(u, w = 400){
     if (x.hostname === 'res.cloudinary.com' && /\/image\/upload\/v\d+\//.test(x.pathname))
       return x.href.replace('/image/upload/', `/image/upload/w_${w},c_limit,f_auto,q_auto/`);
     if (/-large_default\//.test(x.pathname)) return x.href.replace('-large_default/', '-home_default/');
+    if (/-home_default\/|-\d{2,3}-0\.webp$/.test(x.pathname)) return u;   // ya vienen chicas
+    // El resto (sobre todo WordPress) entrega la foto original, a veces PNG de varios MB desde un hosting lento:
+    // se pide a wsrv.nl (proxy de imágenes gratuito, con caché en Cloudflare), que la achica y la pasa a WebP.
+    // Si falla, nextImg() cae a la imagen original.
+    return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${w}&fit=inside&we&output=webp&q=78`;
   } catch (e) {}
   return u;
 }
 function imgTag(p, lazy = true){
   const full = [p.image, ...(p.imgs||[])].filter(Boolean).map(safeUrl).filter(u => u !== '#');
-  const srcs = [...new Set(lazy ? full.flatMap(u => [thumb(u), u]) : full)];
+  const srcs = [...new Set(full.flatMap(u => [thumb(u, lazy ? 400 : 900), u]))];
   if (!srcs.length) return '<div class="noimg">Sin imagen</div>';
   return `<img src="${esc(srcs[0])}" alt="" ${lazy?'loading="lazy"':''} decoding="async" referrerpolicy="no-referrer" data-alt="${esc(JSON.stringify(srcs.slice(1)))}" onerror="nextImg(this)">`;
 }
