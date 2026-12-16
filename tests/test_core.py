@@ -304,3 +304,22 @@ def test_tags():
     assert styles_of(["Takarada Rikka 1/7 swimsuit Alphamax"]) == ["traje-de-bano"]
     assert series_of(["Minato Aqua hololive"]) == ["hololive"]
     assert series_of(["Funko Pop Batman"]) == []
+
+
+def test_thumbhash_igual_a_la_referencia():
+    # mismo resultado que la implementación original en JavaScript (paquete npm "thumbhash")
+    import base64
+    from scraper.thumbhash import rgba_to_thumbhash
+    w, h = 20, 12
+    a = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            i = (y * w + x) * 4
+            a[i:i + 4] = bytes([x * 12, y * 20, 200, 0 if x < 3 else 255])
+    assert base64.b64encode(rgba_to_thumbhash(w, h, bytes(a))).decode() == "pCWKK5QtopmQiYeikCj6hhBCd3eHiIg="
+
+
+def test_miniaturas_shopify_pide_version_chica():
+    from scraper.thumbs import source_url
+    assert "width=800" in source_url("https://cdn.shopify.com/s/files/1/x.jpg?v=123")
+    assert source_url("https://tienda.cl/wp-content/uploads/x.jpg") == "https://tienda.cl/wp-content/uploads/x.jpg"

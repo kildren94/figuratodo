@@ -35,6 +35,8 @@ jobs:
         run: |
           rm -rf docs/data
           cp -r _datos/data docs/data
+          rm -rf docs/t
+          if [ -d _datos/thumbs ]; then cp -r _datos/thumbs docs/t; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:

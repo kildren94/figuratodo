@@ -79,7 +79,7 @@ input:focus,select:focus{border-color:var(--pink)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;transition:.15s;display:flex;flex-direction:column}
 .card:hover{border-color:var(--pink);transform:translateY(-2px)}
 .img{aspect-ratio:1;background:var(--panel2) center/contain no-repeat;position:relative}
-.img img,.dimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.img img,.dimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:center/contain no-repeat}
 .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font:600 13px Inter;opacity:.6}
 .badges{position:absolute;top:8px;left:8px;display:flex;gap:4px;flex-wrap:wrap}
 .b{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:rgba(15,14,20,.85);color:var(--ink)}
@@ -461,7 +461,7 @@ function draw(){
   $('#count').innerHTML = esc(`${list.length.toLocaleString('es-CL')} resultados` + (fuzzyNote ? ` · ${fuzzyNote}` : '')) +
     ((SEL.se || SEL.es) ? `<span class="sel">${['se','es'].filter(k => SEL[k]).map(k =>
       `<button type="button" class="chip on" title="Quitar" onclick="selectTag('${k}','${esc(SEL[k])}')">${esc(tagName(k, SEL[k]))} ×</button>`).join('')}</span>` : '');
-  $('#grid').innerHTML = list.length ? list.slice(0, shown).map(p => card(p)).join('') : '<div class="empty">No encontré figuras con esos filtros.</div>';
+  $('#grid').innerHTML = list.length ? list.slice(0, shown).map((p, i) => card(p, '', i)).join('') : '<div class="empty">No encontré figuras con esos filtros.</div>';
   $('#more').hidden = list.length <= shown;
 }
 // imagen con respaldo: si la de una tienda no carga (link roto o la tienda bloquea mostrarla en otro sitio),
@@ -488,20 +488,182 @@ function thumb(u, w = 400){
   } catch (e) {}
   return u;
 }
-function imgTag(p, lazy = true){
+/* ---------- miniaturas propias (docs/t/) y vista previa borrosa ThumbHash ---------- */
+// Decodificador de ThumbHash por Evan Wallace — https://github.com/evanw/thumbhash (licencia MIT)
+function thumbHashToRGBA(hash) {
+  let { PI, min, max, cos, round } = Math
+
+  // Read the constants
+  let header24 = hash[0] | (hash[1] << 8) | (hash[2] << 16)
+  let header16 = hash[3] | (hash[4] << 8)
+  let l_dc = (header24 & 63) / 63
+  let p_dc = ((header24 >> 6) & 63) / 31.5 - 1
+  let q_dc = ((header24 >> 12) & 63) / 31.5 - 1
+  let l_scale = ((header24 >> 18) & 31) / 31
+  let hasAlpha = header24 >> 23
+  let p_scale = ((header16 >> 3) & 63) / 63
+  let q_scale = ((header16 >> 9) & 63) / 63
+  let isLandscape = header16 >> 15
+  let lx = max(3, isLandscape ? hasAlpha ? 5 : 7 : header16 & 7)
+  let ly = max(3, isLandscape ? header16 & 7 : hasAlpha ? 5 : 7)
+  let a_dc = hasAlpha ? (hash[5] & 15) / 15 : 1
+  let a_scale = (hash[5] >> 4) / 15
+
+  // Read the varying factors (boost saturation by 1.25x to compensate for quantization)
+  let ac_start = hasAlpha ? 6 : 5
+  let ac_index = 0
+  let decodeChannel = (nx, ny, scale) => {
+    let ac = []
+    for (let cy = 0; cy < ny; cy++)
+      for (let cx = cy ? 0 : 1; cx * ny < nx * (ny - cy); cx++)
+        ac.push((((hash[ac_start + (ac_index >> 1)] >> ((ac_index++ & 1) << 2)) & 15) / 7.5 - 1) * scale)
+    return ac
+  }
+  let l_ac = decodeChannel(lx, ly, l_scale)
+  let p_ac = decodeChannel(3, 3, p_scale * 1.25)
+  let q_ac = decodeChannel(3, 3, q_scale * 1.25)
+  let a_ac = hasAlpha && decodeChannel(5, 5, a_scale)
+
+  // Decode using the DCT into RGB
+  let ratio = thumbHashToApproximateAspectRatio(hash)
+  let w = round(ratio > 1 ? 32 : 32 * ratio)
+  let h = round(ratio > 1 ? 32 / ratio : 32)
+  let rgba = new Uint8Array(w * h * 4), fx = [], fy = []
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i += 4) {
+      let l = l_dc, p = p_dc, q = q_dc, a = a_dc
+
+      // Precompute the coefficients
+      for (let cx = 0, n = max(lx, hasAlpha ? 5 : 3); cx < n; cx++)
+        fx[cx] = cos(PI / w * (x + 0.5) * cx)
+      for (let cy = 0, n = max(ly, hasAlpha ? 5 : 3); cy < n; cy++)
+        fy[cy] = cos(PI / h * (y + 0.5) * cy)
+
+      // Decode L
+      for (let cy = 0, j = 0; cy < ly; cy++)
+        for (let cx = cy ? 0 : 1, fy2 = fy[cy] * 2; cx * ly < lx * (ly - cy); cx++, j++)
+          l += l_ac[j] * fx[cx] * fy2
+
+      // Decode P and Q
+      for (let cy = 0, j = 0; cy < 3; cy++) {
+        for (let cx = cy ? 0 : 1, fy2 = fy[cy] * 2; cx < 3 - cy; cx++, j++) {
+          let f = fx[cx] * fy2
+          p += p_ac[j] * f
+          q += q_ac[j] * f
+        }
+      }
+
+      // Decode A
+      if (hasAlpha)
+        for (let cy = 0, j = 0; cy < 5; cy++)
+          for (let cx = cy ? 0 : 1, fy2 = fy[cy] * 2; cx < 5 - cy; cx++, j++)
+            a += a_ac[j] * fx[cx] * fy2
+
+      // Convert to RGB
+      let b = l - 2 / 3 * p
+      let r = (3 * l - b + q) / 2
+      let g = r - q
+      rgba[i] = max(0, 255 * min(1, r))
+      rgba[i + 1] = max(0, 255 * min(1, g))
+      rgba[i + 2] = max(0, 255 * min(1, b))
+      rgba[i + 3] = max(0, 255 * min(1, a))
+    }
+  }
+  return { w, h, rgba }
+}
+
+
+function thumbHashToApproximateAspectRatio(hash) {
+  let header = hash[3]
+  let hasAlpha = hash[2] & 0x80
+  let isLandscape = hash[4] & 0x80
+  let lx = isLandscape ? hasAlpha ? 5 : 7 : header & 7
+  let ly = isLandscape ? header & 7 : hasAlpha ? 5 : 7
+  return lx / ly
+}
+
+function rgbaToDataURL(w, h, rgba) {
+  let row = w * 4 + 1
+  let idat = 6 + h * (5 + row)
+  let bytes = [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0,
+    w >> 8, w & 255, 0, 0, h >> 8, h & 255, 8, 6, 0, 0, 0, 0, 0, 0, 0,
+    idat >>> 24, (idat >> 16) & 255, (idat >> 8) & 255, idat & 255,
+    73, 68, 65, 84, 120, 1
+  ]
+  let table = [
+    0, 498536548, 997073096, 651767980, 1994146192, 1802195444, 1303535960,
+    1342533948, -306674912, -267414716, -690576408, -882789492, -1687895376,
+    -2032938284, -1609899400, -1111625188
+  ]
+  let a = 1, b = 0
+  for (let y = 0, i = 0, end = row - 1; y < h; y++, end += row - 1) {
+    bytes.push(y + 1 < h ? 0 : 1, row & 255, row >> 8, ~row & 255, (row >> 8) ^ 255, 0)
+    for (b = (b + a) % 65521; i < end; i++) {
+      let u = rgba[i] & 255
+      bytes.push(u)
+      a = (a + u) % 65521
+      b = (b + a) % 65521
+    }
+  }
+  bytes.push(
+    b >> 8, b & 255, a >> 8, a & 255, 0, 0, 0, 0,
+    0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130
+  )
+  for (let [start, end] of [[12, 29], [37, 41 + idat]]) {
+    let c = ~0
+    for (let i = start; i < end; i++) {
+      c ^= bytes[i]
+      c = (c >>> 4) ^ table[c & 15]
+      c = (c >>> 4) ^ table[c & 15]
+    }
+    c = ~c
+    bytes[end++] = c >>> 24
+    bytes[end++] = (c >> 16) & 255
+    bytes[end++] = (c >> 8) & 255
+    bytes[end++] = c & 255
+  }
+  return 'data:image/png;base64,' + btoa(String.fromCharCode(...bytes))
+}
+
+function thumbHashToDataURL(hash) {
+  let image = thumbHashToRGBA(hash)
+  return rgbaToDataURL(image.w, image.h, image.rgba)
+}
+const _ph = new Map();
+function placeholder(th){            // data URL de la vista previa (se calcula una vez por figura)
+  if (!th) return '';
+  let u = _ph.get(th);
+  if (u === undefined) {
+    try { u = thumbHashToDataURL(Uint8Array.from(atob(th), c => c.charCodeAt(0))); } catch (e) { u = ''; }
+    _ph.set(th, u);
+  }
+  return u;
+}
+// prio: posición de la tarjeta; las primeras se piden de inmediato (y las 4 primeras con prioridad alta)
+function imgTag(p, lazy = true, prio = 99){
   const full = [p.image, ...(p.imgs||[])].filter(Boolean).map(safeUrl).filter(u => u !== '#');
   const srcs = [...new Set(full.flatMap(u => [thumb(u, lazy ? 400 : 900), u]))];
   if (!srcs.length) return '<div class="noimg">Sin imagen</div>';
-  return `<img src="${esc(srcs[0])}" alt="" ${lazy?'loading="lazy"':''} decoding="async" referrerpolicy="no-referrer" data-alt="${esc(JSON.stringify(srcs.slice(1)))}" onerror="nextImg(this)">`;
+  const ph = placeholder(p.th);
+  const load = lazy && prio >= 8 ? 'loading="lazy"' : '';
+  const pri = prio < 4 ? 'fetchpriority="high"' : '';
+  const attrs = `alt="" ${load} ${pri} decoding="async" referrerpolicy="no-referrer"${ph ? ` style="background-image:url(${ph})" onload="this.style.backgroundImage=''"` : ''} onerror="nextImg(this)"`;
+  if (lazy && p.tb) {               // tarjeta con miniatura propia: AVIF si el navegador puede, si no WebP
+    const base = `t/${p.tb.slice(0, 2)}/${p.tb}`;
+    return `<picture><source type="image/avif" srcset="${base}.avif"><img src="${base}.webp" ${attrs} data-alt="${esc(JSON.stringify(srcs))}"></picture>`;
+  }
+  return `<img src="${esc(srcs[0])}" ${attrs} data-alt="${esc(JSON.stringify(srcs.slice(1)))}">`;
 }
 function nextImg(el){
+  if (el.parentNode && el.parentNode.tagName === 'PICTURE') el.parentNode.querySelectorAll('source').forEach(s => s.remove());
   let alt = []; try { alt = JSON.parse(el.dataset.alt || '[]'); } catch (e) {}
   if (alt.length) { el.dataset.alt = JSON.stringify(alt.slice(1)); el.src = alt[0]; }
   else el.outerHTML = '<div class="noimg">Sin imagen</div>';
 }
-function card(p, extra = ''){
+function card(p, extra = '', i = 99){
   return `<div class="card${p.alternative?' alt':''}" onclick="location.hash='f-${encodeURIComponent(p.id)}'">
-    <div class="img">${imgTag(p)}
+    <div class="img">${imgTag(p, true, i)}
       <button class="heart${wlHas(p)?' on':''}" aria-label="${wlHas(p)?'Quitar de':'Agregar a'} mi lista de deseos" onclick="event.stopPropagation();wlToggle('${esc(p.id)}',this)">${wlHas(p)?'♥':'♡'}</button>
       <div class="badges">${p.alternative?`<span class="b alt">${p.alt_unknown?'Posible alternativa':'Alternativa · no original'}</span>`:''}${p.adult?'<span class="b adult">+18</span>':''}${p._pre?'<span class="b pre">Preventa</span>':''}${!p.in_stock?'<span class="b off">Agotada</span>':''}${p.drop?`<span class="b drop2">↓ ${p.drop.pct}% reciente</span>`:p._drop>=.1?`<span class="b drop">-${Math.round(p._drop*100)}%</span>`:''}${p.back?'<span class="b back">Volvió al stock</span>':''}</div></div>
     <div class="body"><div class="ln">${p.alternative?'Alternativa · ':''}${esc(p.line_name)}${p.num?' '+esc(p.num):''}</div><div class="nm">${esc(p.name)}</div>

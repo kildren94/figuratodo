@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .tags import series_of, styles_of
 from .publish import write_site_files
+from .thumbs import make_thumbs
 from .http import Client
 from .platforms import detect_and_scrape, fix_image
 from .classify import is_figure, detect_line, is_adult, is_alternative, is_non_anime
@@ -309,6 +310,9 @@ def main():
     (CACHE / "stock.json").write_text(json.dumps(stock, separators=(",", ":")), encoding="utf-8")
     seen_path.write_text(json.dumps(seen, separators=(",", ":")), encoding="utf-8")
 
+    # miniaturas propias (con tope de tiempo; lo pendiente sigue en la próxima corrida)
+    tb = int(os.environ.get("FIGURATODO_THUMB_MINUTES", "0" if args.rebuild else "15")) * 60
+    make_thumbs(products, tb)
     write_site_files(DATA, now.isoformat(timespec="minutes"), products, hist)
     (DATA / "products.json").write_text(json.dumps({"updated": now.isoformat(timespec="minutes"),
                                                     "products": products}, ensure_ascii=False, separators=(",", ":")),

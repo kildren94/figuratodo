@@ -101,6 +101,8 @@ def write_site_files(data_dir, updated, products, hist=None):
             d["se"] = p["series"]
         if p.get("styles"):
             d["es"] = p["styles"]
+        if p.get("tb"):           # miniatura propia (docs/t/) y vista previa ThumbHash
+            d["tb"], d["th"] = p["tb"], p["th"]
         if is_historic_low(p, hist):
             d["low"] = 1
         lst.append(d)

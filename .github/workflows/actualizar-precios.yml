@@ -42,6 +42,8 @@ jobs:
           rm -rf docs/data cache
           cp -r _datos/data docs/data
           cp -r _datos/cache cache
+          rm -rf thumbs
+          if [ -d _datos/thumbs ]; then cp -r _datos/thumbs thumbs; else mkdir thumbs; fi
 
       - uses: actions/setup-python@v5
         with:
@@ -66,15 +68,19 @@ jobs:
       - name: Guardar datos (reemplaza la rama datos por un solo commit)
         working-directory: _datos
         run: |
-          rm -rf data cache
+          rm -rf data cache thumbs
           cp -r ../docs/data data
           cp -r ../cache cache
+          cp -r ../thumbs thumbs
           git config user.name "figuratodo-bot"
           git config user.email "figuratodo-bot@users.noreply.github.com"
           git checkout -q --orphan nuevo
           git add -A
           git commit -qm "Datos $(TZ=America/Santiago date '+%Y-%m-%d %H:%M')"
           git push -f origin nuevo:datos
+
+      - name: Poner las miniaturas en el sitio
+        run: rm -rf docs/t && cp -r thumbs docs/t
 
       - uses: actions/upload-pages-artifact@v3
         with:

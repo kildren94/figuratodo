@@ -6,3 +6,5 @@ __pycache__/
 # los datos viven en la rama datos
 docs/data/
 cache/
+thumbs/
+docs/t/
