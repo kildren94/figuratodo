@@ -7,6 +7,7 @@
     "nombres: nombre a mostrar para la figura que contiene ese link.",
     "alternativa / original / adulto / no_adulto: corrigen esas marcas para un link.",
     "tags: corrige serie y estilo de la figura que contiene ese link. Ej: {\"https://tienda.cl/p/x\": {\"series\": [\"one-piece\"], \"estilos\": [\"traje-de-bano\"]}} (los nombres válidos están en scraper/tags.py).",
+    "precios: corrige un precio mal cargado en la tienda. Ej: {\"https://tienda.cl/p/x\": {\"precio\": 220000, \"mientras\": 2200000}} usa $220.000 solo mientras la tienda siga mostrando $2.200.000 (si la tienda lo arregla o lo cambia, deja de aplicarse solo). Con un número a secas se aplica siempre.",
     "Los cambios se aplican en la siguiente lectura (o corriendo el workflow a mano)."
   ],
   "excluir": [],
@@ -17,5 +18,11 @@
   "original": [],
   "adulto": [],
   "no_adulto": [],
-  "tags": {}
+  "tags": {},
+  "precios": {
+    "https://tomatorepublic.cl/producto/takarada-rikka-1-7-scale-ssss-gridman/": {
+      "precio": 220000,
+      "mientras": 2200000
+    }
+  }
 }

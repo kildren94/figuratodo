@@ -177,6 +177,8 @@ def main():
     # correcciones manuales (ajustes.json)
     rules = load(ROOT / "ajustes.json", {})
     excl = {norm_url(u) for u in rules.get("excluir", [])}
+    # precios mal cargados en la tienda: número = siempre; {"precio": x, "mientras": y} = solo mientras la tienda muestre y
+    fixp = {norm_url(u): v for u, v in rules.get("precios", {}).items()}
     flags = {k: {norm_url(u) for u in rules.get(k, [])} for k in ("alternativa", "original", "adulto", "no_adulto")}
     kept = []
     for o in offers:
@@ -185,6 +187,11 @@ def main():
             continue
         if not str(o.get("url", "")).startswith(("http://", "https://")):
             continue
+        fp = fixp.get(u)
+        if isinstance(fp, (int, float)):
+            o["price"] = int(fp)
+        elif isinstance(fp, dict) and fp.get("precio") and (not fp.get("mientras") or o.get("price") == fp["mientras"]):
+            o["price"] = int(fp["precio"])
         # precios de relleno (9.999.999 = "no a la venta") o absurdos
         if not o.get("price") or o["price"] < 1000 or o["price"] >= 5_000_000:
             continue
