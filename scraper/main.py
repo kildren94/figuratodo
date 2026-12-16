@@ -188,10 +188,9 @@ def main():
         if not str(o.get("url", "")).startswith(("http://", "https://")):
             continue
         fp = fixp.get(u)
-        if isinstance(fp, (int, float)):
-            o["price"] = int(fp)
-        elif isinstance(fp, dict) and fp.get("precio") and (not fp.get("mientras") or o.get("price") == fp["mientras"]):
-            o["price"] = int(fp["precio"])
+        if isinstance(fp, (int, float)) or (isinstance(fp, dict) and fp.get("precio")
+                                             and (not fp.get("mientras") or o.get("price") == fp["mientras"])):
+            o["price"] = o["regular_price"] = int(fp if isinstance(fp, (int, float)) else fp["precio"])
         # precios de relleno (9.999.999 = "no a la venta") o absurdos
         if not o.get("price") or o["price"] < 1000 or o["price"] >= 5_000_000:
             continue
@@ -224,6 +223,13 @@ def main():
     # (stock 1 = disponible, 0 = agotada; los registros antiguos de 2 valores se toman como disponibles)
     # y [fecha, null] cuando la tienda se leyó completa y la figura ya no estaba publicada
     hist = load(DATA / "history.json", {})
+    # el historial tampoco debe mostrar el precio mal cargado (si no, parecería una rebaja enorme)
+    for o in offers:
+        fp = fixp.get(norm_url(o["url"]))
+        if isinstance(fp, dict) and fp.get("mientras"):
+            for pt in hist.get(f'{o["store"]}|{o["url"]}', []):
+                if pt[1] == fp["mientras"]:
+                    pt[1] = o["price"]
     max_price_stores = {s["id"] for s in load(STORES, []) if s.get("max_price")}
     for key, h in hist.items():
         if key.split("|", 1)[0] in max_price_stores:
