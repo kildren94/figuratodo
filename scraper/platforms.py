@@ -90,7 +90,7 @@ def shopify(client):
 # ---------------------------------------------------------------- WooCommerce
 def woocommerce(client):
     out = []
-    per_page = 100
+    per_page = getattr(client, "opts", {}).get("per_page", 100)
     for base in ("/wp-json/wc/store/v1/products", "/wp-json/wc/store/products"):
         first = client.get(base, params={"per_page": per_page, "page": 1}, expect_json=True)
         if not isinstance(first, list) and client.errors.get("ReadTimeout"):
@@ -144,6 +144,8 @@ def woocommerce(client):
             break
         page += 1
         data = client.get(base, params={"per_page": per_page, "page": page}, expect_json=True)
+        if not isinstance(data, list) and total_pages and page <= total_pages:
+            client.incomplete = True    # una página falló a mitad de camino: la lectura quedó incompleta
     return out
 
 

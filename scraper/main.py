@@ -39,6 +39,7 @@ def scrape_store(store):
     deadline = min(time.time() + STORE_BUDGET, RUN_START + RUN_BUDGET)
     client = Client(store["url"], deadline=deadline)
     client.opts = dict(store)
+    client.timeout = store.get("timeout", client.timeout)   # tiendas con servidor lento
     # criterio para el caché: las páginas que no son figura se releen con mucha menos frecuencia
     client.opts["_wanted"] = lambda it: is_figure(it["title"], it.get("kind", ""), strict=store.get("strict", False),
                                                   all_figures=store.get("all_figures", False))
@@ -70,7 +71,7 @@ def scrape_store(store):
     return {
         "id": store["id"], "platform": platform, "total": len(items), "figures": figs,
         "requests": client.requests, "seconds": round(time.time() - t0),
-        "partial": client.out_of_time(),
+        "partial": client.out_of_time() or getattr(client, "incomplete", False),
         "diag": {"intentos": diag, "descartados_ejemplo": dropped if len(figs) < 20 else []},
     }
 
@@ -151,9 +152,18 @@ def main():
         if r and r.get("diag"):
             entry["diag"] = r["diag"]
         if r and r["figures"]:
-            offers += r["figures"]
-            entry.update(status="ok", platform=r["platform"], count=len(r["figures"]), last_ok=today,
-                         partial=r.get("partial", False))
+            figs, partial = r["figures"], r.get("partial", False)
+            prev = prev_offers.get(s["id"], [])
+            # lectura a medias (o mucho menor que la anterior, típico de un servidor que dejó de responder):
+            # lo que no se alcanzó a leer se mantiene con los datos anteriores, sin darlo por retirado
+            if prev and (partial or len(figs) < 0.6 * len(prev)):
+                last_ok = pm.get("last_ok")
+                if last_ok and (now.date() - datetime.strptime(last_ok, "%Y-%m-%d").date()).days <= STALE_DAYS:
+                    got = {norm_url(o["url"]) for o in figs}
+                    figs = figs + [o for o in prev if norm_url(o["url"]) not in got]
+                partial = True
+            offers += figs
+            entry.update(status="ok", platform=r["platform"], count=len(figs), last_ok=today, partial=partial)
         else:
             last_ok = pm.get("last_ok")
             keep = last_ok and (now.date() - datetime.strptime(last_ok, "%Y-%m-%d").date()).days <= STALE_DAYS

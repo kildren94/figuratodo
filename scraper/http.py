@@ -14,6 +14,7 @@ class Client:
     def __init__(self, base_url: str, delay: float = DELAY, deadline: float = None):
         self.base = base_url.rstrip("/")
         self.delay = delay
+        self.timeout = TIMEOUT
         self.s = requests.Session()
         self.s.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "es-CL,es;q=0.9"})
         self._last = 0.0
@@ -53,7 +54,7 @@ class Client:
             self._last = time.time()
             self.requests += 1
             try:
-                r = self.s.get(url, params=params, timeout=TIMEOUT, headers=headers)
+                r = self.s.get(url, params=params, timeout=self.timeout, headers=headers)
             except requests.RequestException as e:
                 if attempt < retries:
                     time.sleep(3 * (attempt + 1))

@@ -20,7 +20,7 @@
   {"id": "zonaanime", "name": "Zona Anime", "url": "https://zonaanime.cl", "platform": "auto", "location": "Online", "all_figures": true},
   {"id": "otakuverso", "name": "OtakuVerso", "url": "https://otakuverso.cl", "platform": "auto", "location": "Online"},
   {"id": "chilerobots", "name": "Chile Robots", "url": "https://www.chilerobots.cl", "platform": "auto", "location": "Villa Alemana (despacho a todo Chile)"},
-  {"id": "tomatorepublic", "name": "Tomato Republic", "url": "https://tomatorepublic.cl", "platform": "woocommerce", "location": "Online"},
+  {"id": "tomatorepublic", "name": "Tomato Republic", "url": "https://tomatorepublic.cl", "platform": "woocommerce", "location": "Online", "timeout": 60, "per_page": 40},
   {"id": "mranime", "name": "Figuras MR Anime", "url": "https://figurasmranime.cl", "platform": "auto", "location": "Galpón Bío Bío, Santiago"},
   {"id": "bocchita", "name": "Bocchita Store", "url": "https://bocchitastore.cl", "platform": "auto", "location": "Online", "enabled": false, "nota": "Rechaza la conexión a lectores automáticos (nov 2026)"},
   {"id": "universotoys", "name": "Universo Toys", "url": "https://www.universotoystienda.com", "platform": "auto", "location": "Dos Caracoles (Providencia)", "strict": true, "nota": "No responde desde GitHub (error de conexión); probablemente bloquea conexiones fuera de Chile"},
